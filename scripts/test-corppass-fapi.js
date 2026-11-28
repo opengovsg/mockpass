@@ -76,22 +76,19 @@ async function decryptPayload(encrypted) {
   return payload
 }
 
-;(async () => {
-  console.log(`\n=== CorpPass FAPI 2.0 e2e test ===`)
-  console.log(`Target: ${IDP_BASE}\n`)
-
+async function executeFapiFlow(scope, extraProfileParams = {}) {
   const { code_verifier, code_challenge } = generatePkce()
   const state = randString(40)
   const nonce = randString(40)
 
   // 1. PAR
-  console.log('1. POST /par ...')
+  console.log(`1. POST /par (scope: "${scope}") ...`)
   const parTokens = await getTestTokens(`${IDP_BASE}/par`)
   const parBody = new URLSearchParams({
     response_type: 'code',
     client_id: CLIENT_ID,
     redirect_uri: REDIRECT_URI,
-    scope: 'openid authinfo',
+    scope,
     state,
     nonce,
     code_challenge,
@@ -121,6 +118,9 @@ async function decryptPayload(encrypted) {
   authUrl.searchParams.set('nric', TEST_PROFILE.nric)
   authUrl.searchParams.set('uuid', TEST_PROFILE.uuid)
   authUrl.searchParams.set('uen', TEST_PROFILE.uen)
+  for (const [k, v] of Object.entries(extraProfileParams)) {
+    authUrl.searchParams.set(k, v)
+  }
   const authRes = await fetch(authUrl.toString(), { redirect: 'manual' })
   if (authRes.status !== 302) {
     throw new Error(`Auth failed [${authRes.status}]: ${await authRes.text()}`)
@@ -170,8 +170,6 @@ async function decryptPayload(encrypted) {
   console.log(`   ✓ aud: ${idClaims.aud}`)
   console.log(`   ✓ iss: ${idClaims.iss}`)
   console.log(`   ✓ sub_type: ${idClaims.sub_type}`)
-  console.log(`   ✓ sub_attributes:`, idClaims.sub_attributes)
-  console.log(`   ✓ act:`, idClaims.act)
 
   if (idClaims.sub !== TEST_PROFILE.uen) {
     throw new Error(
@@ -230,8 +228,8 @@ async function decryptPayload(encrypted) {
   const userinfoEncrypted = await userinfoRes.text()
   console.log(`   ✓ JWE received: ${userinfoEncrypted.slice(0, 30)}...`)
 
-  // 6. Decrypt and verify userinfo JWE/JWS + extract auth_info
-  console.log('6. Decrypt userinfo JWE, verify JWS + extract auth_info ...')
+  // 6. Decrypt and verify userinfo JWE/JWS
+  console.log('6. Decrypt userinfo JWE & verify JWS ...')
   const userinfoClaims = await decryptPayload(userinfoEncrypted)
   console.log(`   ✓ sub: ${userinfoClaims.sub}`)
   if (userinfoClaims.sub !== TEST_PROFILE.uen) {
@@ -239,10 +237,21 @@ async function decryptPayload(encrypted) {
       `userinfo sub must match id_token sub (${TEST_PROFILE.uen}), got: ${userinfoClaims.sub}`,
     )
   }
-  if (!userinfoClaims.auth_info) {
+
+  return { idClaims, userinfoClaims }
+}
+
+;(async () => {
+  console.log(`\n=== CorpPass FAPI 2.0 e2e test ===`)
+  console.log(`Target: ${IDP_BASE}\n`)
+
+  // Scenario A: CorpPass Login (auth_info)
+  console.log('--- Scenario A: CorpPass Login (openid authinfo) ---')
+  const { userinfoClaims: loginInfo } = await executeFapiFlow('openid authinfo')
+  if (!loginInfo.auth_info) {
     throw new Error('userinfo missing auth_info claim')
   }
-  const authInfo = JSON.parse(userinfoClaims.auth_info)
+  const authInfo = JSON.parse(loginInfo.auth_info)
   const row = authInfo.Result_Set?.ESrvc_Result?.[0]?.Auth_Result_Set?.Row?.[0]
   if (!row) throw new Error('auth_info malformed: no Row[0]')
   console.log(
@@ -251,6 +260,40 @@ async function decryptPayload(encrypted) {
   console.log(`   ✓ CPEntID_SUB:  ${row.CPEntID_SUB}`)
   console.log(`   ✓ CPRole:       ${row.CPRole}`)
   console.log(`   ✓ Validity:     ${row.StartDate} → ${row.EndDate}`)
+
+  // Scenario B: MyInfo Business v3 (entity.*, user.*, corppass.*)
+  console.log(
+    '\n--- Scenario B: MyInfo Business v3 (entity/user/corppass scopes) ---',
+  )
+  const { userinfoClaims: bizInfo } = await executeFapiFlow(
+    'openid entity.basic_profile.name user.identity corppass.email',
+    {
+      entity_name: 'ACME CORP PTE LTD',
+      name: 'JANE DOE',
+      email: 'jane@acme.example.com',
+    },
+  )
+  if (bizInfo.entity_info?.basic_profile?.name?.value !== 'ACME CORP PTE LTD') {
+    throw new Error('userinfo missing or mismatched entity_info.basic_profile.name')
+  }
+  if (
+    bizInfo.person_info?.uinfin?.value !== TEST_PROFILE.nric ||
+    bizInfo.person_info?.name?.value !== 'JANE DOE'
+  ) {
+    throw new Error('userinfo missing or mismatched person_info')
+  }
+  if (bizInfo.corppass_info?.email?.value !== 'jane@acme.example.com') {
+    throw new Error('userinfo missing or mismatched corppass_info.email')
+  }
+  console.log(
+    `   ✓ entity_info.basic_profile.name: ${bizInfo.entity_info.basic_profile.name.value}`,
+  )
+  console.log(
+    `   ✓ person_info.uinfin / name:      ${bizInfo.person_info.uinfin.value} / ${bizInfo.person_info.name.value}`,
+  )
+  console.log(
+    `   ✓ corppass_info.email:            ${bizInfo.corppass_info.email.value}`,
+  )
 
   console.log('\n=== ALL CHECKS PASSED ===\n')
 })().catch((e) => {
