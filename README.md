@@ -43,11 +43,12 @@ The Corppass `id_token` follows the FAPI 2.0 specification with `sub` set to the
 
 The Corppass `/userinfo` endpoint returns a signed-then-encrypted JWE containing:
 - `auth_info` (when `authinfo` scope is requested, or by default if no MyInfo Business scopes are requested) per CorpPass AuthInfo specification (`Result_Set` -> `ESrvc_Result` -> `Auth_Result_Set` -> `Row`).
-- `entity_info` (when `entity.*` scopes are requested, e.g., `entity.basic_profile.name`, `entity.identity`) with seeded mock `basic_profile` (`uen`, `name`, `entity_type`, `uen_status`, `registration_date`, `primary_activity`) and `address` data.
-- `person_info` (when `user.*` scopes are requested, e.g., `user.name`, `user.identity`) using MyInfo persona attributes matching `nric` (falling back to `profile.name` / `profile.nric` for custom profiles).
-- `corppass_info` (when `corppass.*` scopes are requested, e.g., `corppass.role`, `corppass.email`) with seeded `account_type`, `role`, `email`, and `is_singpass_holder`.
+- `entity_info` (when `entity.*` scopes are requested, e.g., `entity.basic_profile.name`, `entity.address`, `entity.identity`) drawn from the seeded entity profiles in `static/myinfo/business.json` (overridable via `MYINFO_BUSINESS_USERS_PATH`).
+- `person_info` (when `user.*` scopes are requested, e.g., `user.name`, `user.identity`) using MyInfo persona attributes from `static/myinfo/v3.json` matching `nric` (falling back to `profile.name` / `profile.nric` for custom profiles).
+- `corppass_info` (when `corppass.*` scopes are requested, e.g., `corppass.role`, `corppass.email`) drawn from seeded persona attributes in `static/myinfo/business.json`.
 
 You can optionally configure defaults via environment variables:
+- `MYINFO_BUSINESS_USERS_PATH`: Custom path to MyInfo Business personas/entities JSON (default: `static/myinfo/business.json`).
 - `MOCKPASS_CORPPASS_ESRVCID`: Digital service ID (default: `MOCK_CP_ESRVC_ID`).
 - `MOCKPASS_CORPPASS_ROLE`: User role for the entity (default: `MOCK_USER`).
 
