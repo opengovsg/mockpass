@@ -136,10 +136,15 @@ async function executeFapiFlow(
         `Auth UI failed [${authRes.status}]: ${await authRes.text()}`,
       )
     }
-    const decodedHtml = (await authRes.text())
-      .replace(/&amp;/g, '&')
-      .replace(/&#x2F;/g, '/')
-      .replace(/&#x3D;/g, '=')
+    const HTML_ENTITIES = {
+      '&amp;': '&',
+      '&#x2f;': '/',
+      '&#x3d;': '=',
+    }
+    const decodedHtml = (await authRes.text()).replace(
+      /&(?:amp|#x2f|#x3d);/gi,
+      (entity) => HTML_ENTITIES[entity.toLowerCase()],
+    )
     const escapedLabel = personaLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     const match = decodedHtml.match(
       new RegExp(`data-asserturl="([^"]+)"[^>]*>\\s*${escapedLabel}\\s*<`, 'i'),
