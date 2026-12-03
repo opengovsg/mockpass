@@ -41,11 +41,18 @@ Configure your endpoint to point to the following endpoints:
 
 The Corppass `id_token` follows the FAPI 2.0 specification with `sub` set to the entity's UEN, `sub_type: 'entity'`, `sub_attributes` (entity registration number, country of incorporation, and type), and `act` (representing the acting user: `sub`, `sub_type: 'user'`, and `sub_attributes` containing identity number, account type, and name).
 
-The Corppass `/userinfo` endpoint returns a signed-then-encrypted JWE containing the `auth_info` payload per CorpPass AuthInfo specification (`Result_Set` -> `ESrvc_Result` -> `Auth_Result_Set` -> `Row`). You can optionally configure defaults via environment variables:
+The Corppass `/userinfo` endpoint returns a signed-then-encrypted JWE containing:
+- `auth_info` (when `authinfo` scope is requested, or by default if no MyInfo Business scopes are requested) per CorpPass AuthInfo specification (`Result_Set` -> `ESrvc_Result` -> `Auth_Result_Set` -> `Row`).
+- `entity_info` (when `entity.*` scopes are requested, e.g., `entity.basic_profile.name`, `entity.address`, `entity.identity`) drawn from the seeded entity profiles in `static/myinfo/business.json` (overridable via `MYINFO_BUSINESS_USERS_PATH`).
+- `person_info` (when `user.*` scopes are requested, e.g., `user.name`, `user.identity`) using MyInfo persona attributes from `static/myinfo/v3.json` matching `nric` (falling back to `profile.name` / `profile.nric` for custom profiles).
+- `corppass_info` (when `corppass.*` scopes are requested, e.g., `corppass.role`, `corppass.email`) drawn from seeded persona attributes in `static/myinfo/business.json`.
+
+You can optionally configure defaults via environment variables:
+- `MYINFO_BUSINESS_USERS_PATH`: Custom path to MyInfo Business personas/entities JSON (default: `static/myinfo/business.json`).
 - `MOCKPASS_CORPPASS_ESRVCID`: Digital service ID (default: `MOCK_CP_ESRVC_ID`).
 - `MOCKPASS_CORPPASS_ROLE`: User role for the entity (default: `MOCK_USER`).
 
-In the custom profile authorization endpoint (`/corppass/v3/fapi/auth/custom-profile`), you can pass `uen`, `sub_uen`, and `cp_role` query parameters to override the profile for non-interactive automated testing.
+In the custom profile authorization endpoint (`/corppass/v3/fapi/auth/custom-profile`), you can pass `uen`, `sub_uen`, `cp_role`, `entity_name`, `name`, and `email` query parameters to override the profile for non-interactive automated testing.
 
 In the `/fapi/utils.js file`, you can configure your client JWKS endpoint in the `fapiClientConfiguration`. By default, it is set to `null` and Mockpass will read the default keys that are stored in the `fapi-rp-private.json` and `fapi-rp-public.json` files. If configured, Mockpass will attempt to fetch the JWKS from the specified endpoint.
 Your JWKS endpoint will need to be publicly accessible, and it needs to contain a valid JWKS with a `sig` key and an `enc` key.
@@ -54,7 +61,7 @@ Limitations:
 
 - `client_id` and `redirect_uri` can be set to anything.
 - Mockpass will not check if ephemeral keys, state, and nonce are reused.
-- `scope` for Singpass accepts `openid`, `user.identity`, and any basic MyInfo attribute (`uinfin`, `name`, `dob`, `regadd`, ...). `scope` for Corppass accepts `openid`, `user.identity`, `entity.identity`, and `authinfo`.
+- `scope` for Singpass accepts `openid`, `user.identity`, and any basic MyInfo attribute (`uinfin`, `name`, `dob`, `regadd`, ...). `scope` for Corppass accepts `openid`, `user.identity`, `entity.identity`, `authinfo`, and granular MyInfo Business v3 scopes under `entity.*`, `user.*`, and `corppass.*`.
 - Only `urn:singpass:authentication:loa:1` is supported for the `acr_values` parameter.
 
 ### Userinfo (MyInfo apps only)

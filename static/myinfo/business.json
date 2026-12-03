@@ -1,0 +1,301 @@
+{
+  "attributes": {
+    "entity": [
+      "basic_profile",
+      "address",
+      "appointments",
+      "shareholders",
+      "charges",
+      "financials"
+    ],
+    "corppass": [
+      "account_type",
+      "role",
+      "email",
+      "is_singpass_holder"
+    ]
+  },
+  "entities": {
+    "123456789A": {
+      "basic_profile": {
+        "uen": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "value": "123456789A"
+        },
+        "name": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "value": "ACME SINGAPORE PTE. LTD."
+        },
+        "entity_type": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "code": "LC",
+          "desc": "LOCAL COMPANY"
+        },
+        "uen_status": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "code": "Registered",
+          "desc": "Registered"
+        },
+        "registration_date": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "value": "2020-01-01"
+        },
+        "primary_activity": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "code": "62011",
+          "desc": "DEVELOPMENT OF SOFTWARE AND APPLICATIONS (EXCEPT GAMES AND CYBERSECURITY)"
+        }
+      },
+      "address": {
+        "lastupdated": "2025-01-15",
+        "source": "1",
+        "classification": "C",
+        "type": "REGISTERED",
+        "block": {
+          "value": "10"
+        },
+        "street": {
+          "value": "PASIR PANJANG ROAD"
+        },
+        "floor": {
+          "value": "10"
+        },
+        "unit": {
+          "value": "01"
+        },
+        "building": {
+          "value": "MAPLETREE BUSINESS CITY"
+        },
+        "postal": {
+          "value": "117438"
+        },
+        "country": {
+          "code": "SG",
+          "desc": "SINGAPORE"
+        }
+      }
+    },
+    "123456789B": {
+      "basic_profile": {
+        "uen": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "value": "123456789B"
+        },
+        "name": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "value": "MERLION LOGISTICS LLP"
+        },
+        "entity_type": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "code": "LL",
+          "desc": "LIMITED LIABILITY PARTNERSHIP"
+        },
+        "uen_status": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "code": "Registered",
+          "desc": "Registered"
+        },
+        "registration_date": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "value": "2018-06-15"
+        },
+        "primary_activity": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "code": "52292",
+          "desc": "FREIGHT FORWARDING, PACKING AND CRATING SERVICES"
+        }
+      },
+      "address": {
+        "lastupdated": "2025-01-15",
+        "source": "1",
+        "classification": "C",
+        "type": "REGISTERED",
+        "block": {
+          "value": "25"
+        },
+        "street": {
+          "value": "JURONG PORT ROAD"
+        },
+        "floor": {
+          "value": "04"
+        },
+        "unit": {
+          "value": "12"
+        },
+        "building": {
+          "value": "JURONG LOGISTICS HUB"
+        },
+        "postal": {
+          "value": "619116"
+        },
+        "country": {
+          "code": "SG",
+          "desc": "SINGAPORE"
+        }
+      }
+    },
+    "123456789C": {
+      "basic_profile": {
+        "uen": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "value": "123456789C"
+        },
+        "name": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "value": "ORCHARD RETAIL ENTERPRISE"
+        },
+        "entity_type": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "code": "BN",
+          "desc": "BUSINESS"
+        },
+        "uen_status": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "code": "Registered",
+          "desc": "Registered"
+        },
+        "registration_date": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "value": "2021-03-01"
+        },
+        "primary_activity": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "code": "47711",
+          "desc": "RETAIL SALE OF CLOTHING FOR ADULTS"
+        }
+      },
+      "address": {
+        "lastupdated": "2025-01-15",
+        "source": "1",
+        "classification": "C",
+        "type": "REGISTERED",
+        "block": {
+          "value": "391"
+        },
+        "street": {
+          "value": "ORCHARD ROAD"
+        },
+        "floor": {
+          "value": "08"
+        },
+        "unit": {
+          "value": "05"
+        },
+        "building": {
+          "value": "NGEE ANN CITY"
+        },
+        "postal": {
+          "value": "238872"
+        },
+        "country": {
+          "code": "SG",
+          "desc": "SINGAPORE"
+        }
+      }
+    }
+  },
+  "personas": [
+    {
+      "nric": "S9812379B",
+      "uuid": "952b0342-0649-a6fe-245b-87cfcc3d38da",
+      "uen": "123456789A",
+      "name": "LIM YONG XIANG",
+      "isSingPassHolder": true,
+      "corppassClaims": {
+        "account_type": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "value": "Admin"
+        },
+        "role": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "value": "ADMIN"
+        },
+        "email": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "value": "yongxiang.lim@acmesingapore.example.sg"
+        },
+        "is_singpass_holder": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "value": true
+        }
+      }
+    },
+    {
+      "nric": "S9912370B",
+      "uuid": "976005c5-0df1-98e2-6096-a0a98a7c9f59",
+      "uen": "123456789B",
+      "name": "ELIZABERTH PIERCE JOHNSON",
+      "isSingPassHolder": true,
+      "corppassClaims": {
+        "account_type": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "value": "User"
+        },
+        "role": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "value": "PREPARER"
+        },
+        "email": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "value": "elizaberth.johnson@merlionlogistics.example.sg"
+        },
+        "is_singpass_holder": {
+          "lastupdated": "2025-01-15",
+          "source": "1",
+          "classification": "C",
+          "value": true
+        }
+      }
+    }
+  ]
+}

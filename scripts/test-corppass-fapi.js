@@ -50,7 +50,12 @@ function randString(len) {
   return crypto.randomBytes(len).toString('base64url').slice(0, len)
 }
 
-async function getTestTokens(endpoint, ephemeralPrivateKey, accessToken, method = 'POST') {
+async function getTestTokens(
+  endpoint,
+  ephemeralPrivateKey,
+  accessToken,
+  method = 'POST',
+) {
   const body = { endpoint, method }
   if (ephemeralPrivateKey) body.ephemeralPrivateKey = ephemeralPrivateKey
   if (accessToken) body.access_token = accessToken
@@ -76,22 +81,26 @@ async function decryptPayload(encrypted) {
   return payload
 }
 
-;(async () => {
-  console.log(`\n=== CorpPass FAPI 2.0 e2e test ===`)
-  console.log(`Target: ${IDP_BASE}\n`)
-
+async function executeFapiFlow(
+  scope,
+  {
+    extraProfileParams = {},
+    personaLabel = null,
+    expectedProfile = TEST_PROFILE,
+  } = {},
+) {
   const { code_verifier, code_challenge } = generatePkce()
   const state = randString(40)
   const nonce = randString(40)
 
   // 1. PAR
-  console.log('1. POST /par ...')
+  console.log(`1. POST /par (scope: "${scope}") ...`)
   const parTokens = await getTestTokens(`${IDP_BASE}/par`)
   const parBody = new URLSearchParams({
     response_type: 'code',
     client_id: CLIENT_ID,
     redirect_uri: REDIRECT_URI,
-    scope: 'openid authinfo',
+    scope,
     state,
     nonce,
     code_challenge,
@@ -114,20 +123,56 @@ async function decryptPayload(encrypted) {
   const { request_uri } = await parRes.json()
   console.log(`   ✓ request_uri obtained: ${request_uri.slice(0, 60)}...`)
 
-  // 2. Auth (custom profile — bypass interactive UI)
-  console.log('2. GET /auth/custom-profile (skip UI) ...')
-  const authUrl = new URL(`${IDP_BASE}/auth/custom-profile`)
-  authUrl.searchParams.set('request_uri', request_uri)
-  authUrl.searchParams.set('nric', TEST_PROFILE.nric)
-  authUrl.searchParams.set('uuid', TEST_PROFILE.uuid)
-  authUrl.searchParams.set('uen', TEST_PROFILE.uen)
-  const authRes = await fetch(authUrl.toString(), { redirect: 'manual' })
-  if (authRes.status !== 302) {
-    throw new Error(`Auth failed [${authRes.status}]: ${await authRes.text()}`)
+  // 2. Auth (either select seeded persona from /auth UI or use /auth/custom-profile)
+  let code
+  if (personaLabel) {
+    console.log(`2. GET /auth (select seeded persona "${personaLabel}") ...`)
+    const authUrl = new URL(`${IDP_BASE}/auth`)
+    authUrl.searchParams.set('client_id', CLIENT_ID)
+    authUrl.searchParams.set('request_uri', request_uri)
+    const authRes = await fetch(authUrl.toString())
+    if (!authRes.ok) {
+      throw new Error(
+        `Auth UI failed [${authRes.status}]: ${await authRes.text()}`,
+      )
+    }
+    const HTML_ENTITIES = {
+      '&amp;': '&',
+      '&#x2f;': '/',
+      '&#x3d;': '=',
+    }
+    const decodedHtml = (await authRes.text()).replace(
+      /&(?:amp|#x2f|#x3d);/gi,
+      (entity) => HTML_ENTITIES[entity.toLowerCase()],
+    )
+    const escapedLabel = personaLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const match = decodedHtml.match(
+      new RegExp(`data-asserturl="([^"]+)"[^>]*>\\s*${escapedLabel}\\s*<`, 'i'),
+    )
+    if (!match) {
+      throw new Error(`Persona "${personaLabel}" not found in /auth login page`)
+    }
+    code = new URL(match[1]).searchParams.get('code')
+  } else {
+    console.log('2. GET /auth/custom-profile (skip UI) ...')
+    const authUrl = new URL(`${IDP_BASE}/auth/custom-profile`)
+    authUrl.searchParams.set('request_uri', request_uri)
+    authUrl.searchParams.set('nric', expectedProfile.nric)
+    authUrl.searchParams.set('uuid', expectedProfile.uuid)
+    authUrl.searchParams.set('uen', expectedProfile.uen)
+    for (const [k, v] of Object.entries(extraProfileParams)) {
+      authUrl.searchParams.set(k, v)
+    }
+    const authRes = await fetch(authUrl.toString(), { redirect: 'manual' })
+    if (authRes.status !== 302) {
+      throw new Error(
+        `Auth failed [${authRes.status}]: ${await authRes.text()}`,
+      )
+    }
+    const location = authRes.headers.get('location')
+    code = new URL(location).searchParams.get('code')
   }
-  const location = authRes.headers.get('location')
-  const code = new URL(location).searchParams.get('code')
-  if (!code) throw new Error(`No auth code in redirect: ${location}`)
+  if (!code) throw new Error('No auth code obtained from auth step')
   console.log(`   ✓ auth code obtained: ${code.slice(0, 30)}...`)
 
   // 3. Token exchange
@@ -170,12 +215,10 @@ async function decryptPayload(encrypted) {
   console.log(`   ✓ aud: ${idClaims.aud}`)
   console.log(`   ✓ iss: ${idClaims.iss}`)
   console.log(`   ✓ sub_type: ${idClaims.sub_type}`)
-  console.log(`   ✓ sub_attributes:`, idClaims.sub_attributes)
-  console.log(`   ✓ act:`, idClaims.act)
 
-  if (idClaims.sub !== TEST_PROFILE.uen) {
+  if (idClaims.sub !== expectedProfile.uen) {
     throw new Error(
-      `id_token sub should be entity UEN (${TEST_PROFILE.uen}), got: ${idClaims.sub}`,
+      `id_token sub should be entity UEN (${expectedProfile.uen}), got: ${idClaims.sub}`,
     )
   }
   if (idClaims.sub_type !== 'entity') {
@@ -185,21 +228,21 @@ async function decryptPayload(encrypted) {
   }
   if (
     !idClaims.sub_attributes ||
-    idClaims.sub_attributes.entity_reg_number !== TEST_PROFILE.uen ||
+    idClaims.sub_attributes.entity_reg_number !== expectedProfile.uen ||
     idClaims.sub_attributes.entity_type !== 'UEN'
   ) {
     throw new Error(
-      `id_token missing or invalid sub_attributes for UEN ${TEST_PROFILE.uen}`,
+      `id_token missing or invalid sub_attributes for UEN ${expectedProfile.uen}`,
     )
   }
-  if (!idClaims.act || idClaims.act.sub !== TEST_PROFILE.uuid) {
+  if (!idClaims.act || idClaims.act.sub !== expectedProfile.uuid) {
     throw new Error(
-      `id_token act claim missing or has invalid sub, expected ${TEST_PROFILE.uuid}`,
+      `id_token act claim missing or has invalid sub, expected ${expectedProfile.uuid}`,
     )
   }
-  if (idClaims.act.sub_attributes?.identity_number !== TEST_PROFILE.nric) {
+  if (idClaims.act.sub_attributes?.identity_number !== expectedProfile.nric) {
     throw new Error(
-      `id_token act.sub_attributes missing or has invalid identity_number, expected ${TEST_PROFILE.nric}`,
+      `id_token act.sub_attributes missing or has invalid identity_number, expected ${expectedProfile.nric}`,
     )
   }
   if (idClaims.EntityInfo) {
@@ -230,19 +273,30 @@ async function decryptPayload(encrypted) {
   const userinfoEncrypted = await userinfoRes.text()
   console.log(`   ✓ JWE received: ${userinfoEncrypted.slice(0, 30)}...`)
 
-  // 6. Decrypt and verify userinfo JWE/JWS + extract auth_info
-  console.log('6. Decrypt userinfo JWE, verify JWS + extract auth_info ...')
+  // 6. Decrypt and verify userinfo JWE/JWS
+  console.log('6. Decrypt userinfo JWE & verify JWS ...')
   const userinfoClaims = await decryptPayload(userinfoEncrypted)
   console.log(`   ✓ sub: ${userinfoClaims.sub}`)
-  if (userinfoClaims.sub !== TEST_PROFILE.uen) {
+  if (userinfoClaims.sub !== expectedProfile.uen) {
     throw new Error(
-      `userinfo sub must match id_token sub (${TEST_PROFILE.uen}), got: ${userinfoClaims.sub}`,
+      `userinfo sub must match id_token sub (${expectedProfile.uen}), got: ${userinfoClaims.sub}`,
     )
   }
-  if (!userinfoClaims.auth_info) {
+
+  return { idClaims, userinfoClaims }
+}
+
+;(async () => {
+  console.log(`\n=== CorpPass FAPI 2.0 e2e test ===`)
+  console.log(`Target: ${IDP_BASE}\n`)
+
+  // Scenario A: CorpPass Login (auth_info)
+  console.log('--- Scenario A: CorpPass Login (openid authinfo) ---')
+  const { userinfoClaims: loginInfo } = await executeFapiFlow('openid authinfo')
+  if (!loginInfo.auth_info) {
     throw new Error('userinfo missing auth_info claim')
   }
-  const authInfo = JSON.parse(userinfoClaims.auth_info)
+  const authInfo = JSON.parse(loginInfo.auth_info)
   const row = authInfo.Result_Set?.ESrvc_Result?.[0]?.Auth_Result_Set?.Row?.[0]
   if (!row) throw new Error('auth_info malformed: no Row[0]')
   console.log(
@@ -252,10 +306,103 @@ async function decryptPayload(encrypted) {
   console.log(`   ✓ CPRole:       ${row.CPRole}`)
   console.log(`   ✓ Validity:     ${row.StartDate} → ${row.EndDate}`)
 
+  // Scenario B: MyInfo Business v3 using seeded persona from static/myinfo/business.json
+  console.log(
+    '\n--- Scenario B: MyInfo Business v3 (seeded persona in static/myinfo/business.json) ---',
+  )
+  const seededPersona = {
+    nric: 'S9812379B',
+    uuid: '952b0342-0649-a6fe-245b-87cfcc3d38da',
+    uen: '123456789A',
+  }
+  const { userinfoClaims: seededBiz } = await executeFapiFlow(
+    'openid entity.basic_profile.name entity.address user.identity corppass.email',
+    {
+      personaLabel: 'S9812379B / UEN: 123456789A [MyInfo Business]',
+      expectedProfile: seededPersona,
+    },
+  )
+  if (
+    seededBiz.entity_info?.basic_profile?.name?.value !==
+    'ACME SINGAPORE PTE. LTD.'
+  ) {
+    throw new Error(
+      'userinfo missing or mismatched seeded entity_info.basic_profile.name',
+    )
+  }
+  if (seededBiz.entity_info?.address?.postal?.value !== '117438') {
+    throw new Error('userinfo missing or mismatched seeded entity_info.address')
+  }
+  if (
+    seededBiz.person_info?.uinfin?.value !== 'S9812379B' ||
+    seededBiz.person_info?.name?.value !== 'LIM YONG XIANG'
+  ) {
+    throw new Error('userinfo missing or mismatched seeded person_info')
+  }
+  if (
+    seededBiz.corppass_info?.email?.value !==
+    'yongxiang.lim@acmesingapore.example.sg'
+  ) {
+    throw new Error('userinfo missing or mismatched seeded corppass_info.email')
+  }
+  console.log(
+    `   ✓ entity_info.basic_profile.name: ${seededBiz.entity_info.basic_profile.name.value}`,
+  )
+  console.log(
+    `   ✓ entity_info.address.postal:     ${seededBiz.entity_info.address.postal.value}`,
+  )
+  console.log(
+    `   ✓ person_info.uinfin / name:      ${seededBiz.person_info.uinfin.value} / ${seededBiz.person_info.name.value}`,
+  )
+  console.log(
+    `   ✓ corppass_info.email:            ${seededBiz.corppass_info.email.value}`,
+  )
+
+  // Scenario C: MyInfo Business v3 using custom profile overrides
+  console.log(
+    '\n--- Scenario C: MyInfo Business v3 (/auth/custom-profile overrides) ---',
+  )
+  const { userinfoClaims: customBiz } = await executeFapiFlow(
+    'openid entity.basic_profile.name entity.address user.identity corppass.email',
+    {
+      extraProfileParams: {
+        entity_name: 'CUSTOM TEST PTE LTD',
+        name: 'JANE DOE',
+        email: 'jane@custom.example.com',
+      },
+    },
+  )
+  if (
+    customBiz.entity_info?.basic_profile?.name?.value !== 'CUSTOM TEST PTE LTD'
+  ) {
+    throw new Error('custom entity_info.basic_profile.name mismatch')
+  }
+  if (!customBiz.entity_info?.address?.unavailable) {
+    throw new Error('expected unseeded custom entity address to be unavailable')
+  }
+  if (
+    customBiz.person_info?.uinfin?.value !== TEST_PROFILE.nric ||
+    customBiz.person_info?.name?.value !== 'JANE DOE'
+  ) {
+    throw new Error('custom person_info mismatch')
+  }
+  if (customBiz.corppass_info?.email?.value !== 'jane@custom.example.com') {
+    throw new Error('custom corppass_info.email mismatch')
+  }
+  console.log(
+    `   ✓ custom entity_info.name:        ${customBiz.entity_info.basic_profile.name.value}`,
+  )
+  console.log(`   ✓ custom entity_info.address:     unavailable (as expected)`)
+  console.log(
+    `   ✓ custom person_info.name:        ${customBiz.person_info.name.value}`,
+  )
+  console.log(
+    `   ✓ custom corppass_info.email:     ${customBiz.corppass_info.email.value}`,
+  )
+
   console.log('\n=== ALL CHECKS PASSED ===\n')
 })().catch((e) => {
   console.error('\n!!! TEST FAILED !!!')
   console.error(e.stack || e.message || e)
   process.exit(1)
 })
-
