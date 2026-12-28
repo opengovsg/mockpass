@@ -33,7 +33,7 @@
   },
   "homepage": "https://github.com/opengovsg/mockpass#readme",
   "engines": {
-    "node": ">=8.0.0"
+    "node": "^20.19.0 || >=22.12.0"
   },
   "dependencies": {
     "base-64": "^1.0.0",
@@ -42,7 +42,7 @@
     "expiry-map": "^2.0.0",
     "express": "^5.1.0",
     "express-session": "^1.19.0",
-    "jose": "^5.2.3",
+    "jose": "^6.3.1",
     "jsonwebtoken": "^9.0.0",
     "lodash": "^4.17.11",
     "morgan": "^1.9.1",
@@ -51,9 +51,9 @@
     "uuid": "^9.0.0"
   },
   "devDependencies": {
-    "@commitlint/cli": "^21.2.2",
+    "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.2.0",
-    "@commitlint/travis-cli": "^21.2.1",
+    "@commitlint/travis-cli": "^21.3.0",
     "@eslint/eslintrc": "^3.1.0",
     "@eslint/js": "^9.8.0",
     "commitizen": "^6.0.0",
