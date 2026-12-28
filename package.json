@@ -10,8 +10,8 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "nodemon index",
     "cz": "git-cz",
-    "lint": "eslint lib",
-    "lint-fix": "eslint --fix lib",
+    "lint": "oxlint lib && oxfmt --check lib",
+    "lint-fix": "oxlint --fix lib && oxfmt lib",
     "prepare": "node .husky/install.mjs",
     "prepublishOnly": "pinst --disable",
     "postpublish": "pinst --enable"
@@ -54,23 +54,19 @@
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.2.0",
     "@commitlint/travis-cli": "^21.3.0",
-    "@eslint/eslintrc": "^3.1.0",
-    "@eslint/js": "^9.8.0",
     "commitizen": "^6.0.0",
     "cz-conventional-changelog": "^6.1.1",
-    "eslint": "^9.8.0",
-    "eslint-config-prettier": "^10.1.8",
-    "eslint-plugin-prettier": "^4.0.0",
-    "globals": "^17.8.0",
     "husky": "^9.0.11",
     "lint-staged": "^17.2.0",
     "nodemon": "^3.0.1",
-    "pinst": "^3.0.0",
-    "prettier": "^2.0.5"
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "pinst": "^3.0.0"
   },
   "lint-staged": {
     "**/*.(js|jsx|ts|tsx)": [
-      "eslint --fix"
+      "oxlint --fix",
+      "oxfmt"
     ]
   },
   "config": {
