@@ -68,11 +68,13 @@ async function getTestTokens(
   return await res.json()
 }
 
-async function decryptPayload(encrypted) {
+async function decryptPayload(encrypted, enc) {
   const rpJwks = JSON.parse(fs.readFileSync(FAPI_RP_PRIVATE_JWKS, 'utf8'))
   const rpEncKey = rpJwks.keys.find((k) => k.use === 'enc')
   const key = await jose.importJWK(rpEncKey, rpEncKey.alg)
-  const { plaintext } = await jose.compactDecrypt(encrypted, key)
+  const { plaintext } = await jose.compactDecrypt(encrypted, key, {
+    contentEncryptionAlgorithms: [enc]
+  })
   // plaintext is a JWS — extract claims
   const jws = new TextDecoder().decode(plaintext)
   const aspJwks = JSON.parse(fs.readFileSync(FAPI_ASP_PUBLIC_JWKS, 'utf8'))
@@ -210,7 +212,7 @@ async function executeFapiFlow(
 
   // 4. Decrypt id_token, check shape per new FAPI 2.0 CorpPass spec
   console.log('4. Decrypt id_token ...')
-  const idClaims = await decryptPayload(id_token)
+  const idClaims = await decryptPayload(id_token, 'A256CBC-HS512')
   console.log(`   ✓ sub: ${idClaims.sub}`)
   console.log(`   ✓ aud: ${idClaims.aud}`)
   console.log(`   ✓ iss: ${idClaims.iss}`)
@@ -275,7 +277,7 @@ async function executeFapiFlow(
 
   // 6. Decrypt and verify userinfo JWE/JWS
   console.log('6. Decrypt userinfo JWE & verify JWS ...')
-  const userinfoClaims = await decryptPayload(userinfoEncrypted)
+  const userinfoClaims = await decryptPayload(userinfoEncrypted, 'A256GCM')
   console.log(`   ✓ sub: ${userinfoClaims.sub}`)
   if (userinfoClaims.sub !== expectedProfile.uen) {
     throw new Error(
